@@ -13,8 +13,31 @@ import SimulatorFrameworkBridgeSupport
 import UIKit
 import XCTest
 
-// Drives `quiet` through a real serve socket against the fake runtime. Thresholds are either generous or
-// the thing under test, so scheduling jitter cannot flip an answer.
+extension FBAXFakeRuntime {
+  /// Calls `answer` with each quiescence request as the stream makes it, with the pid of the application it asked.
+  /// What `answer` delivers is queued for the stream before the request returns, as from an application that
+  /// answers at once, so the stream handles it before a threshold can pass, however late the test thread runs.
+  func onQuiescenceRequest(_ answer: @escaping (FBAXFakeQuiescenceMonitor, FBAXQuiescenceSignal, pid_t) -> Void) {
+    quiescenceRequestHandler = { [weak self] monitor, signal, element in
+      guard let applicationElements = self?.applicationElements else { return }
+      for case let (pid as NSNumber, application) in applicationElements where (application as AnyObject) === (element as AnyObject) {
+        return answer(monitor, signal, pid.int32Value)
+      }
+    }
+  }
+
+  /// Has every application answer `signals`, every time they are asked: it is idle in those respects.
+  func answerQuiescenceRequests(for signals: Set<FBAXQuiescenceSignal> = [.runLoopIdle, .animationsInactive]) {
+    onQuiescenceRequest { monitor, signal, pid in
+      guard signals.contains(signal) else { return }
+      monitor.deliver(signal == .runLoopIdle ? .runLoopIdle : .animationsInactive, pid: pid)
+    }
+  }
+}
+
+// Drives `quiet` through a real serve socket against the fake runtime. A test answers a request in the fake's
+// handler, as the request is made, rather than once it has seen it: the threshold starts with the request, and
+// the test thread can be held up past it on a loaded machine.
 extension BridgeServerSocketTests {
   private func useRuntime(_ runtime: FBAXFakeRuntime) {
     FBAXClientProvider.setRuntimeForTesting(runtime)
@@ -102,15 +125,14 @@ extension BridgeServerSocketTests {
   func testANamedApplicationGoesQuietOnceBothSignalsAnswer() throws {
     let pid = getpid()
     let runtime = runtimeWithApplications([pid])
+    runtime.answerQuiescenceRequests()
     let client = try openQuietStream(runtime, ["pid": pid, "busyThresholdMs": 5000, "quietWindowMs": 0])
 
     let monitor = try monitor(of: runtime, requests: 2)
-    let requests = try XCTUnwrap(monitor.requests.copy() as? [[String: Any]])
+    let requests = monitor.requests.prefix(2)
     let application = runtime.applicationElements[NSNumber(value: pid)] as AnyObject
     XCTAssertEqual(Set(requests.compactMap { ($0["signal"] as? NSNumber)?.uintValue }), [FBAXQuiescenceSignal.runLoopIdle.rawValue, FBAXQuiescenceSignal.animationsInactive.rawValue])
     XCTAssertTrue(requests.allSatisfy { ($0["element"] as AnyObject) === application })
-    monitor.deliver(.runLoopIdle, pid: pid)
-    monitor.deliver(.animationsInactive, pid: pid)
     XCTAssertEqual(readEvent(fd: client), state(.quiet, pid: pid))
 
     _ = try self.monitor(of: runtime, requests: 4)
@@ -123,14 +145,21 @@ extension BridgeServerSocketTests {
   func testASignalUnansweredPastTheThresholdIsBusyUntilItAnswers() throws {
     let pid = getpid()
     let runtime = runtimeWithApplications([pid])
-    let client = try openQuietStream(runtime, ["pid": pid, "busyThresholdMs": 20, "quietWindowMs": 0])
+    runtime.onQuiescenceRequest { monitor, signal, pid in
+      switch signal {
+      case .runLoopIdle:
+        monitor.deliver(.runLoopIdle, pid: pid)
+      case .animationsInactive:
+        monitor.deliver(.animationsInactive, pid: pid + 1)
+      @unknown default:
+        break
+      }
+    }
+    let client = try openQuietStream(runtime, ["pid": pid, "busyThresholdMs": 500, "quietWindowMs": 0])
     defer { closeQuietStream(client) }
 
-    let monitor = try monitor(of: runtime, requests: 2)
-    monitor.deliver(.animationsInactive, pid: pid + 1)
-    monitor.deliver(.runLoopIdle, pid: pid)
     XCTAssertEqual(readEvent(fd: client), state(.busy, pid: pid, signals: [.animationsInactive]), "an answer for another application is not this one's")
-    monitor.deliver(.animationsInactive, pid: pid)
+    try monitor(of: runtime, requests: 2).deliver(.animationsInactive, pid: pid)
     XCTAssertEqual(readEvent(fd: client), state(.quiet, pid: pid))
   }
 
@@ -138,15 +167,21 @@ extension BridgeServerSocketTests {
   func testAnAnswerToAnotherClientsRequestIsNotReArmed() throws {
     let pid = getpid()
     let runtime = runtimeWithApplications([pid])
+    // Both answers to the first request are in before the stream re-arms, which it does a moment after the first.
+    var answered = false
+    runtime.onQuiescenceRequest { monitor, signal, pid in
+      guard signal == .runLoopIdle, !answered else { return }
+      answered = true
+      monitor.deliver(.runLoopIdle, pid: pid)
+      monitor.deliver(.runLoopIdle, pid: pid)
+    }
     let client = try openQuietStream(runtime, ["pid": pid, "busyThresholdMs": 5000, "quietWindowMs": 0])
     defer { closeQuietStream(client) }
 
-    let monitor = try monitor(of: runtime, requests: 2)
-    monitor.deliver(.runLoopIdle, pid: pid)
-    monitor.deliver(.runLoopIdle, pid: pid)
-    _ = try self.monitor(of: runtime, requests: 3)
+    let monitor = try monitor(of: runtime, requests: 3)
     usleep(200_000)
-    XCTAssertEqual(monitor.requests.count, 3)
+    let runLoopRequests = monitor.requests.filter { ($0["signal"] as? NSNumber)?.uintValue == FBAXQuiescenceSignal.runLoopIdle.rawValue }
+    XCTAssertEqual(runLoopRequests.count, 2, "asked once, then again after the one answer it asked for")
   }
 
   // Automation mode goes off when another accessibility client exits, and applications drop the requests
@@ -177,12 +212,10 @@ extension BridgeServerSocketTests {
   func testTheDefaultWindowSettlesBeforeGoingQuiet() throws {
     let pid = getpid()
     let runtime = runtimeWithApplications([pid])
+    runtime.answerQuiescenceRequests()
     let client = try openQuietStream(runtime, ["pid": pid, "busyThresholdMs": 5000])
     defer { closeQuietStream(client) }
 
-    let monitor = try monitor(of: runtime, requests: 2)
-    monitor.deliver(.runLoopIdle, pid: pid)
-    monitor.deliver(.animationsInactive, pid: pid)
     XCTAssertEqual(readEvent(fd: client), state(.settling, pid: pid))
     XCTAssertEqual(readEvent(fd: client), state(.quiet, pid: pid))
   }
@@ -191,21 +224,15 @@ extension BridgeServerSocketTests {
     let (first, second) = (getpid(), getppid())
     let runtime = runtimeWithApplications([first, second])
     runtime.windowServerOutcome = .resolved(first)
+    runtime.answerQuiescenceRequests()
     let client = try openQuietStream(runtime, ["busyThresholdMs": 5000, "quietWindowMs": 0])
     defer { closeQuietStream(client) }
 
-    let monitor = try monitor(of: runtime, requests: 2)
-    monitor.deliver(.runLoopIdle, pid: first)
-    monitor.deliver(.animationsInactive, pid: first)
     XCTAssertEqual(readEvent(fd: client), state(.quiet, pid: first))
 
     runtime.windowServerOutcome = .resolved(second)
-    let before = monitor.requests.count
-    monitor.deliver(.applicationStateChanged, pid: second)
+    try monitor(of: runtime, requests: 2).deliver(.applicationStateChanged, pid: second)
     XCTAssertEqual(readEvent(fd: client), .quiescence(.targetChanged(pid: second)))
-    _ = try self.monitor(of: runtime, requests: before + 2)
-    monitor.deliver(.runLoopIdle, pid: second)
-    monitor.deliver(.animationsInactive, pid: second)
     XCTAssertEqual(readEvent(fd: client), state(.quiet, pid: second))
   }
 
@@ -242,14 +269,12 @@ extension BridgeServerSocketTests {
   func testARunningApplicationWithoutAnElementYetIsArmedOnceItHasOne() throws {
     let pid = getpid()
     let runtime = runtimeWithApplications([])
+    runtime.answerQuiescenceRequests()
     let client = try openQuietStream(runtime, ["pid": pid, "busyThresholdMs": 5000, "quietWindowMs": 0])
     defer { closeQuietStream(client) }
 
     _ = try eventually("the monitor") { runtime.quiescenceMonitors.lastObject as? FBAXFakeQuiescenceMonitor }
     runtime.applicationElements[NSNumber(value: pid)] = FBAXFakeElement.readable("UIApplication")
-    let monitor = try monitor(of: runtime, requests: 2)
-    monitor.deliver(.runLoopIdle, pid: pid)
-    monitor.deliver(.animationsInactive, pid: pid)
     XCTAssertEqual(readEvent(fd: client), state(.quiet, pid: pid))
   }
 

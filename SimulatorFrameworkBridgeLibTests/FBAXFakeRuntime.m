@@ -7,6 +7,8 @@
 
 #import "FBAXFakeRuntime.h"
 
+#import <os/lock.h>
+
 static NSString *const kAXElementType = @"XC_kAXXCAttributeElementType";
 static NSString *const kAXLabel = @"XC_kAXXCAttributeLabel";
 static NSString *const kAXChildren = @"XC_kAXXCAttributeChildren";
@@ -255,6 +257,9 @@ NSDictionary<NSString *, id> *FBAXGeometryDictionaryProbe(BOOL rectangle, BOOL r
 @implementation FBAXFakeQuiescenceMonitor
 {
   FBAXQuiescenceHandler _handler;
+  // The stream makes requests on its own thread while a test reads them.
+  os_unfair_lock _requestsLock;
+  NSMutableArray<NSDictionary<NSString *, id> *> *_requests;
 }
 
 - (instancetype)initWithHandler:(FBAXQuiescenceHandler)handler
@@ -262,17 +267,28 @@ NSDictionary<NSString *, id> *FBAXGeometryDictionaryProbe(BOOL rectangle, BOOL r
   self = [super init];
   if (self) {
     _handler = [handler copy];
+    _requestsLock = OS_UNFAIR_LOCK_INIT;
     _requests = [NSMutableArray array];
     _requestOutcome = [FBAXWriteOutcome written];
   }
   return self;
 }
 
+- (NSArray<NSDictionary<NSString *, id> *> *)requests
+{
+  os_unfair_lock_lock(&_requestsLock);
+  NSArray<NSDictionary<NSString *, id> *> *requests = [_requests copy];
+  os_unfair_lock_unlock(&_requestsLock);
+  return requests;
+}
+
 - (FBAXWriteOutcome *)requestSignal:(FBAXQuiescenceSignal)signal fromApplication:(id)element
 {
-  [self.requests addObject:@{@"signal" : @(signal), @"element" : element}];
+  os_unfair_lock_lock(&_requestsLock);
+  [_requests addObject:@{@"signal" : @(signal), @"element" : element}];
+  os_unfair_lock_unlock(&_requestsLock);
   if (self.requestHandler) {
-    self.requestHandler(self, signal);
+    self.requestHandler(self, signal, element);
   }
   return self.requestOutcome;
 }

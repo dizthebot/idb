@@ -59,7 +59,7 @@ struct AccessibilityQuiescenceMonitorTests {
     #expect(outcome.status == .written)
     let fake = try #require(runtime.quiescenceMonitors.firstObject as? FBAXFakeQuiescenceMonitor)
     #expect(fake.requests.count == 1)
-    let request = try #require(fake.requests.firstObject as? [String: Any])
+    let request = try #require(fake.requests.first)
     #expect(request["signal"] as? UInt == FBAXQuiescenceSignal.animationsInactive.rawValue)
     #expect(request["element"] as AnyObject === application)
 

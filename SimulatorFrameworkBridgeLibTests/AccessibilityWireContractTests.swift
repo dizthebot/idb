@@ -476,29 +476,20 @@ extension BridgeServerSocketTests {
   func testAQuietApplicationAndItsFinishedTouchesDecode() throws {
     let pid = getpid()
     let runtime = runtimeServing([pid])
+    runtime.answerQuiescenceRequests()
     let stream = try openStream(runtime, .quiescence(pid: pid, busyThresholdMs: 5000, quietWindowMs: 0))
     defer { closeStream(stream.client) }
 
-    let monitor = try quiescenceMonitor(of: runtime, requests: 2)
-    monitor.deliver(.runLoopIdle, pid: pid)
-    monitor.deliver(.animationsInactive, pid: pid)
     XCTAssertEqual(try success(nextEvent(BridgeAXQuiescenceEvent.self, on: stream)), .state(.quiet, busySignals: [], pid: pid))
-    _ = try quiescenceMonitor(of: runtime, requests: 4)
-    monitor.deliver(.touchesCompleted, pid: pid)
+    try quiescenceMonitor(of: runtime, requests: 4).deliver(.touchesCompleted, pid: pid)
     XCTAssertEqual(try success(nextEvent(BridgeAXQuiescenceEvent.self, on: stream)), .touchesCompleted(pid: pid))
   }
 
-  // The run loop answers as soon as it is asked, so the stream handles the answer as soon as it has made its
-  // requests, before a threshold timer can fire: only the animations, which never answer, are holding it busy.
-  // Answered from the test once it saw the request, the answer could come after the threshold on a loaded machine.
+  // The run loop answers as soon as it is asked, and the animations never do, so only they are holding it busy.
   func testABusyApplicationNamesTheSignalsHoldingItBusy() throws {
     let pid = getpid()
     let runtime = runtimeServing([pid])
-    runtime.quiescenceRequestHandler = { monitor, signal in
-      if signal == .runLoopIdle {
-        monitor.deliver(.runLoopIdle, pid: pid)
-      }
-    }
+    runtime.answerQuiescenceRequests(for: [.runLoopIdle])
     let stream = try openStream(runtime, .quiescence(pid: pid, busyThresholdMs: 500, quietWindowMs: 0))
     defer { closeStream(stream.client) }
 

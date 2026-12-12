@@ -140,10 +140,13 @@ private final class FakeIdleProcess: IdleSyncProbe, Sendable {
   }
 
   let pid: pid_t
-  private let state = OSAllocatedUnfairLock(initialState: State())
+  private let state: OSAllocatedUnfairLock<State>
 
-  init(path: String, pid: pid_t) {
+  /// Connects from a thread of its own, so the first state it reports is `reasons`: a change made after this returns
+  /// can reach the host after that first state, however soon it is made.
+  init(path: String, pid: pid_t, reasons: [IdleSyncReason] = [.main]) {
     self.pid = pid
+    state = OSAllocatedUnfairLock(initialState: State(reasons: reasons))
     Thread.detachNewThread { [self] in
       let client = ShimulatorClient(
         socketPath: path, handler: IdleSyncController(probe: self), processIdentifier: pid, processName: "fixture",
@@ -303,9 +306,8 @@ struct IdleSyncHostTests {
   @Test("A process already connected is answered from its latest state")
   func processAlreadyConnected() async throws {
     let host = IdleSyncHost(path: Self.socketPath())
-    let process = FakeIdleProcess(path: host.path, pid: 42)
+    let process = FakeIdleProcess(path: host.path, pid: 42, reasons: [.animation])
     defer { process.exit() }
-    process.set([.animation])
     var first = try await Self.quiescence(of: 42, on: host)
     #expect(try await first.next() == .state(.busy([.animationsInactive]), pid: 42))
 
@@ -324,9 +326,8 @@ struct IdleSyncHostTests {
   func noTarget() async throws {
     let host = IdleSyncHost(path: Self.socketPath())
     var events = try await Self.quiescence(of: nil, on: host)
-    let first = FakeIdleProcess(path: host.path, pid: 42)
+    let first = FakeIdleProcess(path: host.path, pid: 42, reasons: [])
     defer { first.exit() }
-    first.set([])
     #expect(try await events.next() == .state(.quiet, pid: 42))
 
     let (_, updates) = try await host.open(IdleSyncParameters())
@@ -392,9 +393,8 @@ struct IdleSyncHostTests {
   @Test("The socket is kept between back-to-back requests, released once the idle timeout passes, and bound again by a later request")
   func releasedWhenIdle() async throws {
     let host = IdleSyncHost(path: Self.socketPath(), idleTimeout: .milliseconds(300))
-    let process = FakeIdleProcess(path: host.path, pid: 42)
+    let process = FakeIdleProcess(path: host.path, pid: 42, reasons: [])
     defer { process.exit() }
-    process.set([])
     var first: AsyncThrowingStream<QuiescenceEvent, Error>.AsyncIterator? = try await Self.quiescence(of: 42, on: host)
     #expect(try await first?.next() == .state(.quiet, pid: 42))
     first = nil
@@ -439,8 +439,7 @@ struct IdleSyncHostTests {
     let host = IdleSyncHost(path: Self.socketPath(), idleTimeout: .milliseconds(50))
     #expect(!host.isConnected(pid: 42))
 
-    let process = FakeIdleProcess(path: host.path, pid: 42)
-    process.set([])
+    let process = FakeIdleProcess(path: host.path, pid: 42, reasons: [])
     defer { process.exit() }
 
     do {
