@@ -8,7 +8,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
-@_implementationOnly import ReplProtocol
+internal import ReplProtocol
 
 // The API injected REPL code calls to drive the connected target. Everything public is
 // nested under the `IDB` namespace enum, so importing this module adds only that one
