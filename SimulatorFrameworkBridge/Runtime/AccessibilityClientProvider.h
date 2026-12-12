@@ -7,7 +7,7 @@
 
 #import <Foundation/Foundation.h>
 
-#import "AccessibilityClient.h"
+#import <SimulatorFrameworkBridgeRuntime/AccessibilityClient.h>
 
 NS_ASSUME_NONNULL_BEGIN
 

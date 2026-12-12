@@ -29,16 +29,11 @@ targetTemplates:
         SWIFT_VERSION: "6"
     dependencies:
       - sdk: Foundation.framework
+  # Each platform lists the runtime's sources itself, leaving out the ones that compile to nothing there, as XcodeGen
+  # appends a target's sources to its template's rather than replacing them.
   Runtime:
     type: framework.static
     deploymentTarget: "17.0"
-    sources:
-      - path: Runtime
-        excludes:
-          - "Private/**"
-        headerVisibility: public
-      - path: Runtime/Private
-        headerVisibility: project
     settings:
       base:
         PRODUCT_NAME: SimulatorFrameworkBridgeRuntime
@@ -129,6 +124,13 @@ targets:
   SimulatorFrameworkBridgeRuntime-iOS:
     templates: [Runtime]
     platform: iOS
+    sources:
+      - path: Runtime
+        excludes:
+          - "Private/**"
+        headerVisibility: public
+      - path: Runtime/Private
+        headerVisibility: project
     settings:
       base:
         SDKROOT: iphonesimulator
@@ -137,6 +139,16 @@ targets:
   SimulatorFrameworkBridgeRuntime-tvOS:
     templates: [Runtime]
     platform: tvOS
+    sources:
+      - path: Runtime
+        excludes:
+          - "Private/**"
+          - ContactsStoreClient.m
+          - DeliveredNotificationsClient.m
+          - NotificationServiceExtensionClient.m
+        headerVisibility: public
+      - path: Runtime/Private
+        headerVisibility: project
     settings:
       base:
         SDKROOT: appletvsimulator
@@ -146,6 +158,16 @@ targets:
     templates: [Runtime]
     platform: watchOS
     deploymentTarget: "10.0"
+    sources:
+      - path: Runtime
+        excludes:
+          - "Private/**"
+          - ContactsStoreClient.m
+          - NotificationServiceExtensionClient.m
+          - PhotoLibraryClient.m
+        headerVisibility: public
+      - path: Runtime/Private
+        headerVisibility: project
     settings:
       base:
         SDKROOT: watchsimulator

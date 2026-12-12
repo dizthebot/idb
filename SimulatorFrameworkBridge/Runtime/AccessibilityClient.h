@@ -5,8 +5,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-#import "AccessibilityRuntime.h"
-#import "AccessibilitySnapshotClient.h"
+#import <SimulatorFrameworkBridgeRuntime/AccessibilityRuntime.h>
+#import <SimulatorFrameworkBridgeRuntime/AccessibilitySnapshotClient.h>
 
 NS_ASSUME_NONNULL_BEGIN
 
