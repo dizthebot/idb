@@ -157,8 +157,11 @@ final class WindowRecorder: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
       guard isRecording, let writer, let input else { return completion(nil) }
       isRecording = false
       input.markAsFinished()
+      // Read only in its own completion handler, once it has finished writing.
+      // patternlint-disable-next-line swift-nonisolated-unsafe
+      nonisolated(unsafe) let finished = writer
       writer.finishWriting {
-        completion(writer.status == .completed ? self.url : nil)
+        completion(unsafe finished.status == .completed ? self.url : nil)
       }
       self.writer = nil
       self.input = nil
