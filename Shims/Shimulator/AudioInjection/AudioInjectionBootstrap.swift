@@ -6,10 +6,10 @@
  */
 
 import Foundation
-@_implementationOnly import ShimulatorAudioInjectionCore
-@_implementationOnly import ShimulatorAudioInjectionHAL
-@_implementationOnly import ShimulatorAudioInjectionPrivate
-@_implementationOnly import ShimulatorProtocol
+internal import ShimulatorAudioInjectionCore
+internal import ShimulatorAudioInjectionHAL
+internal import ShimulatorAudioInjectionPrivate
+internal import ShimulatorProtocol
 import os
 
 /// Prepared off the audio thread and signalled from it: the IO proc may not start a thread itself.

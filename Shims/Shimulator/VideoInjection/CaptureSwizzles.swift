@@ -6,7 +6,7 @@
  */
 
 import AVFoundation
-@_implementationOnly import ShimulatorVideoInjectionAVFoundation
+internal import ShimulatorVideoInjectionAVFoundation
 
 /// Each `shimulator_` method replaces the AVFoundation method named beside it; calling itself reaches the original.
 /// A session holding the virtual input, or no native input yet, is driven by the shim; any other is passed through.

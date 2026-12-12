@@ -6,8 +6,8 @@
  */
 
 import Foundation
-@_implementationOnly import ShimulatorProtocol
-@_implementationOnly import ShimulatorVideoInjectionCore
+internal import ShimulatorProtocol
+internal import ShimulatorVideoInjectionCore
 
 private struct CameraEngine: VideoInjectionEngine {
   func play(fileURL: URL, frontFileURL: URL?, loops: Bool, generation: Int64) throws {

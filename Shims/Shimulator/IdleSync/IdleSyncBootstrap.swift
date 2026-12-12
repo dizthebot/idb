@@ -6,9 +6,9 @@
  */
 
 import Foundation
-@_implementationOnly import ShimulatorIdleSyncCore
-@_implementationOnly import ShimulatorIdleSyncTrackers
-@_implementationOnly import ShimulatorProtocol
+internal import ShimulatorIdleSyncCore
+internal import ShimulatorIdleSyncTrackers
+internal import ShimulatorProtocol
 import os
 
 private struct TrackerProbe: IdleSyncProbe {

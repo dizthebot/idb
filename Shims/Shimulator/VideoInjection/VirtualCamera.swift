@@ -9,8 +9,8 @@ import AVFoundation
 import Accelerate
 import CoreImage
 import Metal
-@_implementationOnly import ShimulatorVideoInjectionAVFoundation
-@_implementationOnly import ShimulatorVideoInjectionCore
+internal import ShimulatorVideoInjectionAVFoundation
+internal import ShimulatorVideoInjectionCore
 import os
 
 private let logger = Logger(subsystem: "com.facebook.idb", category: "video-injection")
