@@ -387,7 +387,7 @@ final class MobileDeviceTests {
     var set: DeviceSet? = DeviceSet(
       amDeviceManager: ordinaryManager, restorableDeviceManager: restorableManager, logger: logger, delegate: nil)
     set?.targetAdded(try #require(wrapper), in: ordinaryManager)
-    weak var previousView = try #require(set?.allDevices.first?.amDevice)
+    weak let previousView = try #require(set?.allDevices.first?.amDevice)
     weak var nativeAFC: NSObject?
     let entered = AsyncEvent<Void>()
     let finish = AsyncEvent<Void>()

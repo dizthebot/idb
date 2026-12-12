@@ -755,9 +755,12 @@ struct DeviceSetNotificationTests {
       logger: logger, delegate: recorder)
     try ordinaryManager.startListening()
     defer { try? ordinaryManager.stopListening() }
+    // Called back while the manager constructs a device, on the thread already using it.
+    // patternlint-disable-next-line swift-nonisolated-unsafe
+    nonisolated(unsafe) let listeningManager = ordinaryManager
     notifications.onConstruction = {
       notifications.deliver(.ordinaryFirst)
-      try? ordinaryManager.stopListening()
+      try? listeningManager.stopListening()
     }
 
     notifications.deliver(.ordinaryFirst)
@@ -856,10 +859,15 @@ struct DeviceSetNotificationTests {
       connectionReuseTimeout: nil, serviceReuseTimeout: nil,
       work: .main, asyncQueue: .main, logger: logger)
     let nativeReleased = DispatchSemaphore(value: 0)
+    // Read where the old device is released, while this thread waits for that below.
+    // patternlint-disable-next-line swift-nonisolated-unsafe
+    nonisolated(unsafe) let releasing = device
+    // patternlint-disable-next-line swift-nonisolated-unsafe
+    nonisolated(unsafe) let replacing = replacement
     notifications.onRelease = {
-      #expect(device.name == "Second")
-      #expect(device.allValues[DeviceKey.deviceName.rawValue] as? String == "Second")
-      #expect(device.amDevice === replacement)
+      #expect(releasing.name == "Second")
+      #expect(releasing.allValues[DeviceKey.deviceName.rawValue] as? String == "Second")
+      #expect(releasing.amDevice === replacing)
       nativeReleased.signal()
     }
     defer { notifications.onRelease = nil }
@@ -890,7 +898,7 @@ struct DeviceSetNotificationTests {
         notifications.deliverRestorable(recovery)
       }
       let device = try #require(set.allDevices.first)
-      weak var previous: AnyObject? = source == .ordinaryFirst ? device.amDevice : device.restorableDevice
+      weak let previous: AnyObject? = source == .ordinaryFirst ? device.amDevice : device.restorableDevice
       let barrier = NotificationTestBarrier()
       let finished = DispatchSemaphore(value: 0)
       let result = ReaderResult()

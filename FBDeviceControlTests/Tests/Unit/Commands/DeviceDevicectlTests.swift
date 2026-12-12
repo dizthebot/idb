@@ -317,13 +317,13 @@ struct DeviceDevicectlTests {
   func cancellingARunStopsDevicectl() async throws {
     let launcher = FakeDevicectlLauncher(replies: [.hang])
     let device = amDevice.makeDevice(devicectlLauncher: launcher)
-    let launch = Task { try await device.application.launch(launchConfiguration()) }
+    let launch = Task { _ = try await device.application.launch(launchConfiguration()) }
     let hung = await launcher.processIdentifier(ofInvocation: 0)
 
     launch.cancel()
 
     await #expect(throws: CancellationError.self) {
-      _ = try await launch.value
+      try await launch.value
     }
     #expect(kill(hung, 0) == -1 && errno == ESRCH)
   }
