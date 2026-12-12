@@ -167,7 +167,12 @@ static const CGFloat OrientationAngles[] = {0, 90, 270, 0, 180};
 
 - (BOOL)isConnected { return YES; }
 
+// Unavailable on iOS, but an application built against an older SDK, or calling through the runtime, still asks.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-implementations"
 - (BOOL)isInUseByAnotherApplication { return NO; }
+
+#pragma clang diagnostic pop
 
 - (BOOL)isSuspended { return NO; }
 
@@ -235,7 +240,12 @@ static const CGFloat OrientationAngles[] = {0, 90, 270, 0, 180};
 
 - (NSArray<AVCaptureDevice *> *)constituentDevices { return @[]; }
 
+// Unavailable on iOS, but an application built against an older SDK, or calling through the runtime, still asks.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-implementations"
 - (NSArray<AVCaptureDevice *> *)linkedDevices { return @[]; }
+
+#pragma clang diagnostic pop
 
 - (NSString *)description
 {
@@ -353,6 +363,9 @@ static const CGFloat OrientationAngles[] = {0, 90, 270, 0, 180};
 
 - (AVMediaType)mediaType { return AVMediaTypeVideo; }
 
+// Deprecated for the rotation angle, which applications that still set an orientation are answered in too.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-implementations"
 - (BOOL)isVideoOrientationSupported { return YES; }
 
 - (AVCaptureVideoOrientation)videoOrientation
@@ -374,6 +387,8 @@ static const CGFloat OrientationAngles[] = {0, 90, 270, 0, 180};
   }
   self.storedRotationAngle = OrientationAngles[orientation];
 }
+
+#pragma clang diagnostic pop
 
 - (BOOL)isVideoMirroringSupported { return YES; }
 
