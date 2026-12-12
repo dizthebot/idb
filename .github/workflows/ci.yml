@@ -36,13 +36,13 @@ jobs:
           - ubuntu-latest
           - macos-26
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # The runner image leaves Spotlight on. Nothing here searches with it,
       # and its indexer competes for CPU with everything the job writes.
       - name: Turn off Spotlight indexing
         if: runner.os == 'macOS'
         run: sudo mdutil -a -i off || true
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Install fb-idb from source
@@ -68,8 +68,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Test build script dependency guards
@@ -96,7 +96,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 45
     steps: &mac-libraries-steps
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # The runner image leaves Spotlight on. Nothing here searches with it,
       # and its indexer competes for CPU with everything the job writes.
       - name: Turn off Spotlight indexing
@@ -127,7 +127,7 @@ jobs:
           # with the checksums a Package.swift names them by.
           python3 -m CI.xcframework_zips Build/LibraryPackage xcframeworks
       - name: Upload the libraries
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: idb-libraries${{ env.CI_ARTIFACT_SUFFIX }}
           path: |
@@ -137,7 +137,7 @@ jobs:
       # formatted job log shows only what the formatter recognised.
       - name: Upload xcodebuild logs on failure
         if: failure()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: libraries-xcodebuild-logs${{ env.CI_ARTIFACT_SUFFIX }}
           path: Build/Logs/xcodebuild/*.log
@@ -164,7 +164,7 @@ jobs:
       targets: ${{ steps.plan.outputs.targets }}
       xcode-27-targets: ${{ steps.plan-xcode-27.outputs.targets }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - id: plan
         run: python3 -m CI.test_plan matrix >> "$GITHUB_OUTPUT"
       # The Xcode 27 lane runs the companion's test bundles, which a newer compiler is likeliest to
@@ -190,7 +190,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.mac-test-plan.outputs.targets) }}
     steps: &mac-tests-steps
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # The runner image leaves Spotlight on. Nothing here searches with it,
       # and its indexer competes for CPU with everything the job writes.
       - name: Turn off Spotlight indexing
@@ -201,7 +201,7 @@ jobs:
         run: brew install xcodegen xcbeautify ${{ matrix.codegen && 'protobuf' || '' }}
       - name: Cache protoc plugins
         if: matrix.codegen
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: |
             Build/Codegen
@@ -219,7 +219,7 @@ jobs:
       # killed by the time allowance, a snapshot of where they were stuck.
       - name: Upload result bundle on failure
         if: failure()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.target }}-xcresult${{ env.CI_ARTIFACT_SUFFIX }}
           path: Build/Logs/Test/*.xcresult
@@ -229,7 +229,7 @@ jobs:
       # formatted job log shows only what the formatter recognised.
       - name: Upload xcodebuild logs on failure
         if: failure()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.target }}-xcodebuild-logs${{ env.CI_ARTIFACT_SUFFIX }}
           path: Build/Logs/xcodebuild/*.log
@@ -263,16 +263,16 @@ jobs:
     env:
       XCODEGEN_STRIP_XATTRS: 'false'
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Turn off Spotlight indexing
         run: sudo mdutil -a -i off || true
       - name: Install tools
         run: brew install xcodegen xcbeautify
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           name: idb-libraries
           path: artifacts/libraries
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           name: idb-companion-distribution
           path: artifacts/companion
@@ -291,7 +291,7 @@ jobs:
           ditto -x -k Build/SimScope-macos-arm64.zip "$RUNNER_TEMP/simscope-download"
           SIMSCOPE_APP="$RUNNER_TEMP/simscope-download/SimScope.app" python3 Tools/SimScope/smoke_test.py -v
       - name: Upload SimScope app
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: SimScope-experimental-macos-arm64
           path: Build/SimScope-macos-arm64.zip
@@ -299,7 +299,7 @@ jobs:
           retention-days: 30
       - name: Upload xcodebuild logs on failure
         if: failure()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: simscope-xcodebuild-logs
           path: Build/Logs/xcodebuild/*.log
@@ -313,7 +313,7 @@ jobs:
     runs-on: macos-26-xlarge
     timeout-minutes: 90
     steps: &mac-companion-steps
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # The runner image leaves Spotlight on. Nothing here searches with it,
       # and its indexer competes for CPU with everything the job writes.
       - name: Turn off Spotlight indexing
@@ -324,7 +324,7 @@ jobs:
       # cache those builds to keep this job fast. The checkout directories carry
       # the pinned version, so the glob picks up whichever one the pin names.
       - name: Cache protoc plugins
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: |
             Build/Codegen
@@ -339,7 +339,7 @@ jobs:
       # formatted job log shows only what the formatter recognised.
       - name: Upload xcodebuild logs on failure
         if: failure()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: companion-xcodebuild-logs${{ env.CI_ARTIFACT_SUFFIX }}
           path: Build/Logs/xcodebuild/*.log
@@ -350,7 +350,7 @@ jobs:
       - name: Archive the distribution
         run: tar -C Build -czf idb-companion-distribution.tgz Distribution
       - name: Upload distribution
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: idb-companion-distribution${{ env.CI_ARTIFACT_SUFFIX }}
           path: idb-companion-distribution.tgz
@@ -363,7 +363,7 @@ jobs:
           tar -C Build/Distribution -czf idb-companion.macos-arm64.tar.gz .
           shasum -a 256 idb-companion.macos-arm64.tar.gz | tee idb-companion.macos-arm64.tar.gz.sha256
       - name: Upload the companion asset
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: idb-companion${{ env.CI_ARTIFACT_SUFFIX }}
           path: idb-companion.macos-arm64.tar.gz*
@@ -392,16 +392,16 @@ jobs:
     needs: mac-companion
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # The runner image leaves Spotlight on. Nothing here searches with it,
       # and its indexer competes for CPU with everything the job writes.
       - name: Turn off Spotlight indexing
         run: sudo mdutil -a -i off || true
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Download the companion asset
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@v8
         with:
           name: idb-companion
           path: assets
@@ -421,12 +421,12 @@ jobs:
             --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
             --out tap
       - name: Upload the rendered formulae
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: formulae
           path: tap/
       - name: Upload the wheel
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: fb-idb-dist
           path: assets/fb_idb-*-py3-none-any.whl
@@ -464,14 +464,14 @@ jobs:
       matrix:
         shard: [demos, ui, system, apps, install]
     steps: &mac-end-to-end-steps
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Install fb-idb from source
         run: FB_IDB_VERSION=0.0.0 pip install .
       - name: Download the distribution
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@v8
         with:
           name: idb-companion-distribution${{ env.CI_ARTIFACT_SUFFIX }}
       # Unpacked outside the checkout. `pip install .` above leaves setuptools'
@@ -517,7 +517,7 @@ jobs:
         run: python3 -m CI.generate_documentation --artifacts-dir "$RUNNER_TEMP/end-to-end-diagnostics" --output "$RUNNER_TEMP/documentation" --recorder "$RUNNER_TEMP/artifacts/Distribution/sim-video"
       - name: Upload the demo documentation
         if: matrix.shard == 'demos'
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: documentation${{ env.CI_ARTIFACT_SUFFIX }}
           path: ${{ runner.temp }}/documentation
@@ -526,7 +526,7 @@ jobs:
         run: python3 -m CI.collect_diagnostics --artifacts-dir "$RUNNER_TEMP/end-to-end-diagnostics" --output "$RUNNER_TEMP/end-to-end-diagnostics"
       - name: Upload diagnostics
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: end-to-end-diagnostics-${{ matrix.shard }}${{ env.CI_ARTIFACT_SUFFIX }}
           path: |
@@ -538,7 +538,7 @@ jobs:
       # fetched and grepped on its own.
       - name: Upload idb output
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: idb-output-${{ matrix.shard }}${{ env.CI_ARTIFACT_SUFFIX }}
           path: ${{ runner.temp }}/end-to-end-diagnostics/*-idb-output.log
@@ -564,8 +564,8 @@ jobs:
       run:
         working-directory: website
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Install dependencies
@@ -588,12 +588,12 @@ jobs:
     if: ${{ !cancelled() && needs.mac-end-to-end.result != 'skipped' }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Download the demo documentation
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@v8
         with:
           name: documentation
           path: documentation

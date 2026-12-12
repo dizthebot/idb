@@ -85,7 +85,7 @@ jobs:
     env:
       RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.version }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # A release cut at a commit CI has already built ships CI's companion
       # tarball rather than a rebuild: same tree, same packaging, and the
       # bytes CI tested are the bytes users get. Keyed on exactly this commit
@@ -110,7 +110,7 @@ jobs:
         run: brew install xcodegen protobuf xcbeautify
       - name: Cache protoc plugins
         if: steps.reuse.outputs.reused != 'true'
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: |
             Build/Codegen
@@ -122,7 +122,7 @@ jobs:
       # formatted job log shows only what the formatter recognised.
       - name: Upload xcodebuild logs on failure
         if: failure()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: companion-xcodebuild-logs
           path: Build/Logs/xcodebuild/*.log
@@ -139,7 +139,7 @@ jobs:
           shasum -a 256 idb-companion.macos-arm64.tar.gz | tee idb-companion.macos-arm64.tar.gz.sha256
           echo "sha256=$(cut -d' ' -f1 idb-companion.macos-arm64.tar.gz.sha256)" >> "$GITHUB_OUTPUT"
       - name: Upload build artifact
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: idb-companion
           path: idb-companion.macos-arm64.tar.gz*
@@ -161,7 +161,7 @@ jobs:
     env:
       RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.version }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # As for the companion: a release cut at a commit CI has already built
       # ships CI's libraries package rather than a rebuild.
       - name: Look for this commit's CI libraries package
@@ -191,7 +191,7 @@ jobs:
           python3 -m CI.xcframework_zips Build/LibraryPackage xcframeworks
       - name: Upload xcodebuild logs on failure
         if: failure()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: libraries-xcodebuild-logs
           path: Build/Logs/xcodebuild/*.log
@@ -202,7 +202,7 @@ jobs:
       - name: Digest
         run: shasum -a 256 idb-libraries.macos-arm64.tar.gz | tee idb-libraries.macos-arm64.tar.gz.sha256
       - name: Upload build artifact
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: idb-libraries
           path: |
@@ -210,7 +210,7 @@ jobs:
             xcframeworks/
       # What the formulae job renders the tap's Package.swift from, apart from the zips.
       - name: Upload the SwiftPM inputs
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: idb-libraries-swiftpm
           path: |
@@ -242,8 +242,8 @@ jobs:
     env:
       RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.version }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Build sdist and wheel
@@ -258,7 +258,7 @@ jobs:
           esac
           FB_IDB_VERSION="$FB_IDB_VERSION" python -m build
       - name: Upload build artifact
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: fb-idb-dist
           path: dist/*
@@ -294,7 +294,7 @@ jobs:
     env:
       RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.version }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: Homebrew/actions/setup-homebrew@main
 
       - name: Download this release's wheel
@@ -359,7 +359,7 @@ jobs:
       # The machine-readable counterpart of the summary below; the formulae
       # job renders the bottle block from it.
       - name: Upload the bottle JSON as a run artifact
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: bottle-json
           path: '*.bottle.json'
@@ -409,21 +409,21 @@ jobs:
     env:
       RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.version }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           name: idb-companion
           path: assets/companion
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           name: fb-idb-dist
           path: assets/dist
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           name: bottle-json
           path: assets/bottles
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           name: idb-libraries-swiftpm
           path: assets/swiftpm
@@ -446,7 +446,7 @@ jobs:
             --directory tap-formulae --out tap-formulae.tar.gz
 
       - name: Upload the formulae as a run artifact
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: tap-formulae
           path: tap-formulae/
@@ -485,7 +485,7 @@ jobs:
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           name: fb-idb-dist
           path: dist

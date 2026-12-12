@@ -22,7 +22,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Install tools
         run: brew install xcodegen protobuf xcbeautify zstd
       - name: Build
@@ -34,7 +34,7 @@ jobs:
           Build/Products/Release/staging-bench run $quick --label "${GITHUB_SHA::12}" --output staging-bench.jsonl
       - name: Check against the floor
         run: python3 -m Benchmarks.floor staging-bench.jsonl
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: staging-bench
@@ -49,8 +49,8 @@ jobs:
     runs-on: macos-26-xlarge
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Install tools
@@ -75,7 +75,7 @@ jobs:
             --idb "$(command -v idb)" \
             --label "${GITHUB_SHA::12}" \
             --output install-bench.jsonl
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: install-bench
