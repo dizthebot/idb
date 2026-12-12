@@ -237,7 +237,8 @@ final class VideoToolboxFramePusher: FramePusher, @unchecked Sendable {
       infoFlagsOut: nil,
       outputHandler: { status, _, sampleBuffer in
         let chromaFormat = sampleBuffer.flatMap { CMSampleBufferGetFormatDescription($0) }?.hevcChromaFormat
-        probe.withLock { $0 = (status, sampleBuffer != nil, chromaFormat) }
+        let encoded = sampleBuffer != nil
+        probe.withLock { $0 = (status, encoded, chromaFormat) }
       }
     )
     guard status == noErr else {
